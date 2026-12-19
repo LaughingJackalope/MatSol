@@ -33,3 +33,6 @@ Verifies that every headline theorem in `MatSol` depends solely on Lean's standa
 #print axioms MatSol.CyclotomicTraps.dvd_add_one_radix_invariant
 #print axioms MatSol.CyclotomicTraps.topTwoVal_flatten_even_blocks_modEq
 #print axioms MatSol.CyclotomicTraps.dvd_pow_add_one_of_double_block
+#print axioms MatSol.CyclotomicTraps.topTwoVal_modEq_lanePoly
+#print axioms MatSol.CyclotomicTraps.dvd_pow_add_one_iff_lanes_zero
+#print axioms MatSol.CyclotomicTraps.dvd_pow_add_one_radix_invariant

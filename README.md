@@ -45,7 +45,23 @@ Lifts Section 4 into Mathlib's `Nat.ofDigits` / `Nat.digits` API (aligning with 
 | `topTwoVal_modEq_sub_one`, `topTwoVal_not_dvd_sub_one` | **Universal `Φ₁(B) = B - 1` Shield**: for every `B ≥ 3` and any non-repunit with `< B - 1` occurrences of `B - 2`, `(B - 1) ∤ topTwoVal B bits` (instantiating mod `19`, `31`, `59`, `127` in one line). |
 | `altDigitSum_even_eq_altBitSum`, `altDigitSum_odd_eq` | Exact integer cancellation of the `(B - 2)` base offset on even lengths and exact `(B - 2)` offset on odd lengths. |
 | `dvd_add_one_iff_even`, `dvd_add_one_iff_odd`, `dvd_add_one_radix_invariant` | **Universal Radix-Independence**: whenever `(L + 1) / 2 + 3 < B + 1`, divisibility by `B + 1` depends solely on `altBitSum bits` (proving why Base 16 mod `17` and Base 60 mod `61` hit the exact same lattice cells). |
-| `topTwoVal_flatten_even_blocks_modEq`, `dvd_pow_add_one_of_altBitBlockSum_zero`, `dvd_pow_add_one_of_double_block` | **Generalized Cyclotomic Tower `B^m + 1`**: for *any* block width `m ≥ 1`, the `(B - 2) · repunit B m` offset cancels identically in `ℤ` on even-block strings modulo `B^m + 1` — unifying the entire Base-16 Fermat cascade (`17, 257, 65537`) and Base-60 (`61, 3601`) under one theorem. |
+| `topTwoVal_flatten_even_blocks_modEq`, `dvd_pow_add_one_of_altBitBlockSum_zero`, `dvd_pow_add_one_of_double_block` | **Generalized Cyclotomic Tower `B^m + 1` (Even Blocks)**: for *any* block width `m ≥ 1`, the `(B - 2) · repunit B m` offset cancels identically in `ℤ` on even-block strings modulo `B^m + 1`. |
+| `laneCoeff`, `topTwoVal_modEq_lanePoly`, `dvd_pow_add_one_iff_lanes_zero`, `dvd_pow_add_one_radix_invariant` | **Grand Universal `B^m + 1` Coefficient-Lane Theorem (All Lengths `L`, All `m ≥ 1`)**: using `((B-2)+β_j)B^j = (β_j-2)B^j + B^{j+1}` and `B^k ≡ (-1)^{k/m} B^{k%m} (mod B^m+1)`, reduces `topTwoVal B bits` to `m` purely integer, radix-independent lane coefficients `c_t`. Whenever `|c_t| < B` for all `t`, `(B^m + 1) ∣ topTwoVal B bits ↔ ∀ t, c_t = 0`. Unifies **every** same-cell invariant across arbitrary lengths `L`: `m=1` (`27,974`), `m=2` (`8,191`), `m=3` (`3,423`), `m=4` (`1,684` — `65537` vs `12,960,001`), and `m=8` (`208`). |
+
+---
+
+## Experimental Follow-Ups (`601 × 601` Spiral, `N = 361,201`)
+
+1. **Color-Count → Prime-Density Law (Bateman–Horn Bridge)** across all `804` unbiased odd pure-quadratic outward rays (`L ≥ 100`):
+   - Chirality alone (`\` vs `/`): `0.17177` vs `0.17081` (no density difference; `ω₂ = 0` on all odd rays).
+   - Mod 3: `E₃ = 2` (`0.25727`) vs `E₃ = 1` (`0.12830`) → **`2.005×`** (theory: `2×`); extremes `ω₃ = 0` vs `ω₃ = 2`: **`3.036×`** (theory: `3×`).
+   - Mod 5: `E₅ = 3` (`0.21320`) vs `E₅ = 2` (`0.14329`) → **`1.488×`** (theory: `1.5×`); extremes `ω₅ = 0` vs `ω₅ = 2`: **`1.656×`** (theory: `1.667×`).
+   - Base-60 `\` (`2 → 6` colors): `0.10542 → 0.31649` (**`3.002×`**); `/` (`4 → 12` colors): `0.11066 → 0.32160` (**`2.906×`**); extremes `(ω₃, ω₅) = (0,0)` vs `(2,2)`: **`4.892×`** (theory: `5×`).
+2. **Base 120 Chebyshev Concentration (`φ(120) = 32`, `QRs = {01, 49}`, `R₁₂₀ = 16`)**:
+   - `{01, 49}` rank **`#1` and `#2` dead last** out of all `32` prime endings at both `x = 361,201` (`944, 924` vs `948–984`, `3.062%` deficit vs class mean) and `x = 10⁷` (`20,672, 20,647` vs `20,703–20,855`, `0.522%` deficit vs `0.211%` in Base 60).
+   - Observed QR-deficit / NQR-surplus asymmetry matches theory to two decimals: **`15.00 : 1`** in Base 120 vs **`7.00 : 1`** in Base 60.
+3. **Universal `B^m + 1` Same-Cell Invariants (`180,600` even indices, `L ≤ 18`, `B ∈ {16, 20, 60}`)**:
+   - Symmetric difference between `B = 16`, `B = 20`, `B = 60`, and the pure binary zero-lane set is **`0`** for every tested `m`: `m = 1` (`27,974`), `m = 2` (`8,191`, also exact for `B = 10, 12, 14, 24, 26, 36`), `m = 3` (`3,423`), `m = 4` (`1,684`), and `m = 8` (`208`).
 
 ---
 

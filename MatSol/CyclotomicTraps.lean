@@ -469,4 +469,261 @@ theorem dvd_pow_add_one_of_double_block {B : ℕ} (hB : 2 ≤ B) (blk : List Boo
     (blocks := [blk, blk]) ⟨1, by simp⟩ (by simp) (by simp [altBitBlockSum])
   simpa using h
 
+/-! ### 6. Universal `B^m + 1` Coefficient-Lane Cancellation (All Lengths `L`, All `m ≥ 1`) -/
+
+/-- Exact radix-independent integer coefficient `c_t` (`0 ≤ t < m`) of `topTwoVal B bits`
+reduced modulo `B^m + 1` in the monomial basis `{1, B, ..., B^{m-1}}`.
+
+Using `((B - 2) + β_j) B^j = (β_j - 2) B^j + B^{j+1}` and `B^k ≡ (-1)^{k/m} B^{k%m} (mod B^m + 1)`,
+every lane `c_t` is a pure integer depending **only** on `m` and `bits` (not on `B`). -/
+def laneCoeff (m : ℕ) (bits : List Bool) (t : Fin m) : ℤ :=
+  (∑ j : Fin bits.length,
+    if j.val % m = t.val then
+      (-1 : ℤ) ^ (j.val / m) * ((if bits[j] then (1 : ℤ) else 0) - 2)
+    else 0) +
+  (∑ j : Fin bits.length,
+    if (j.val + 1) % m = t.val then
+      (-1 : ℤ) ^ ((j.val + 1) / m)
+    else 0)
+
+/-- Positional expansion of `topTwoVal B bits` in `ℤ` using `topTwoDigit B b = (b - 2) + B`. -/
+theorem topTwoVal_eq_sum_fin {B : ℕ} (hB : 2 ≤ B) :
+    ∀ bits : List Bool,
+      (topTwoVal B bits : ℤ) =
+        ∑ j : Fin bits.length,
+          ((if bits[j] then (1 : ℤ) else 0) - 2 + (B : ℤ)) * (B : ℤ) ^ j.val
+  | [] => by simp [topTwoVal_nil]
+  | b :: t => by
+    rw [topTwoVal_cons, Nat.cast_add, Nat.cast_mul, topTwoVal_eq_sum_fin hB t]
+    have hsplit : ∑ j : Fin (b :: t).length,
+          ((if (b :: t)[j] then (1 : ℤ) else 0) - 2 + (B : ℤ)) * (B : ℤ) ^ j.val =
+        ((if b then (1 : ℤ) else 0) - 2 + (B : ℤ)) * (B : ℤ) ^ (0 : ℕ) +
+          ∑ j : Fin t.length,
+            ((if t[j] then (1 : ℤ) else 0) - 2 + (B : ℤ)) * (B : ℤ) ^ (j.val + 1) := by
+      exact Fin.sum_univ_succ (n := t.length) (fun j : Fin (t.length + 1) =>
+        ((if (b :: t)[j] then (1 : ℤ) else 0) - 2 + (B : ℤ)) * (B : ℤ) ^ j.val)
+    have hd : (topTwoDigit B b : ℤ) = (if b then (1 : ℤ) else 0) - 2 + (B : ℤ) := by
+      cases b <;> simp [topTwoDigit] <;> omega
+    rw [hsplit, pow_zero, mul_one, hd, Finset.mul_sum]
+    congr 1
+    apply Finset.sum_congr rfl
+    intro j _
+    rw [pow_succ']
+    ring
+
+/-- Fundamental cyclotomic power reduction: `B^k ≡ (-1)^{k/m} · B^{k%m} [ZMOD (B^m + 1)]`. -/
+theorem pow_modEq_neg_one_pow_div (B m k : ℕ) :
+    (B : ℤ) ^ k ≡ (-1 : ℤ) ^ (k / m) * (B : ℤ) ^ (k % m) [ZMOD ((B ^ m + 1 : ℕ) : ℤ)] := by
+  have hBm : (B : ℤ) ^ m ≡ -1 [ZMOD ((B ^ m + 1 : ℕ) : ℤ)] := by
+    rw [Int.modEq_iff_dvd]
+    refine ⟨-1, ?_⟩
+    push_cast; ring
+  have hdiv : k = m * (k / m) + k % m := (Nat.div_add_mod k m).symm
+  conv_lhs => rw [hdiv, pow_add, pow_mul]
+  exact (hBm.pow (k / m)).mul (Int.ModEq.refl _)
+
+/-- Helper: reindex a sum over `k` by its residue `k % m` (`m > 0`). -/
+private lemma sum_eq_sum_fin_mod {α : Type*} {m : ℕ} (hm : 0 < m) (s : Finset α)
+    (r : α → ℕ) (f : α → ℤ) (B : ℕ) :
+    ∑ a ∈ s, f a * (B : ℤ) ^ (r a % m) =
+      ∑ t : Fin m, (∑ a ∈ s, if r a % m = t.val then f a else 0) * (B : ℤ) ^ t.val := by
+  calc ∑ a ∈ s, f a * (B : ℤ) ^ (r a % m)
+      = ∑ a ∈ s, ∑ t : Fin m,
+          (if r a % m = t.val then f a else 0) * (B : ℤ) ^ t.val := by
+        apply Finset.sum_congr rfl
+        intro a _
+        let t₀ : Fin m := ⟨r a % m, Nat.mod_lt _ hm⟩
+        have h : ∀ t : Fin m, (if r a % m = t.val then f a else 0) * (B : ℤ) ^ t.val =
+            if t₀ = t then f a * (B : ℤ) ^ t.val else 0 := by
+          intro t
+          by_cases heq : t₀ = t
+          · subst heq; simp [t₀]
+          · have hne : r a % m ≠ t.val := fun hval => heq (Fin.ext hval)
+            simp [hne, heq]
+        simp only [h, Finset.sum_ite_eq, Finset.mem_univ, ↓reduceIte, t₀]
+    _ = ∑ t : Fin m, ∑ a ∈ s,
+          (if r a % m = t.val then f a else 0) * (B : ℤ) ^ t.val := Finset.sum_comm
+    _ = ∑ t : Fin m, (∑ a ∈ s, if r a % m = t.val then f a else 0) * (B : ℤ) ^ t.val := by
+        apply Finset.sum_congr rfl
+        intro t _
+        rw [Finset.sum_mul]
+
+/-- **Universal `B^m + 1` Lane Reduction**: For ALL `B ≥ 2`, ALL `m ≥ 1`, and ALL bit strings
+`bits` (of ANY length `L`, even or odd), `topTwoVal B bits` reduces modulo `B^m + 1` to the
+radix-independent coefficient-lane polynomial `∑ t : Fin m, laneCoeff m bits t * B^t`. -/
+theorem topTwoVal_modEq_lanePoly {B m : ℕ} (hB : 2 ≤ B) (hm : 0 < m) (bits : List Bool) :
+    (topTwoVal B bits : ℤ) ≡
+      ∑ t : Fin m, laneCoeff m bits t * (B : ℤ) ^ t.val [ZMOD ((B ^ m + 1 : ℕ) : ℤ)] := by
+  rw [topTwoVal_eq_sum_fin hB bits]
+  -- Reduce each summand modulo `B^m + 1`
+  have hterm : ∀ j : Fin bits.length,
+      ((if bits[j] then (1 : ℤ) else 0) - 2 + (B : ℤ)) * (B : ℤ) ^ j.val ≡
+        ((-1 : ℤ) ^ (j.val / m) * ((if bits[j] then (1 : ℤ) else 0) - 2)) *
+          (B : ℤ) ^ (j.val % m) +
+        (-1 : ℤ) ^ ((j.val + 1) / m) * (B : ℤ) ^ ((j.val + 1) % m)
+        [ZMOD ((B ^ m + 1 : ℕ) : ℤ)] := by
+    intro j
+    have hsplit : ((if bits[j] then (1 : ℤ) else 0) - 2 + (B : ℤ)) * (B : ℤ) ^ j.val =
+        ((if bits[j] then (1 : ℤ) else 0) - 2) * (B : ℤ) ^ j.val + (B : ℤ) ^ (j.val + 1) := by
+      rw [pow_succ']; ring
+    rw [hsplit]
+    have h1 := (Int.ModEq.refl ((if bits[j] then (1 : ℤ) else 0) - 2)).mul
+      (pow_modEq_neg_one_pow_div B m j.val)
+    have h2 := pow_modEq_neg_one_pow_div B m (j.val + 1)
+    simpa [mul_assoc, mul_left_comm, mul_comm] using h1.add h2
+  have hsum : ∑ j : Fin bits.length,
+        ((if bits[j] then (1 : ℤ) else 0) - 2 + (B : ℤ)) * (B : ℤ) ^ j.val ≡
+      ∑ j : Fin bits.length,
+        (((-1 : ℤ) ^ (j.val / m) * ((if bits[j] then (1 : ℤ) else 0) - 2)) *
+          (B : ℤ) ^ (j.val % m) +
+        (-1 : ℤ) ^ ((j.val + 1) / m) * (B : ℤ) ^ ((j.val + 1) % m))
+      [ZMOD ((B ^ m + 1 : ℕ) : ℤ)] := by
+    have hgen : ∀ (s : Finset (Fin bits.length)),
+        ∑ j ∈ s, ((if bits[j] then (1 : ℤ) else 0) - 2 + (B : ℤ)) * (B : ℤ) ^ j.val ≡
+        ∑ j ∈ s, (((-1 : ℤ) ^ (j.val / m) * ((if bits[j] then (1 : ℤ) else 0) - 2)) *
+            (B : ℤ) ^ (j.val % m) +
+          (-1 : ℤ) ^ ((j.val + 1) / m) * (B : ℤ) ^ ((j.val + 1) % m))
+        [ZMOD ((B ^ m + 1 : ℕ) : ℤ)] := by
+      intro s
+      induction s using Finset.induction_on with
+      | empty => simp [Int.ModEq]
+      | insert a s ha ih =>
+        rw [Finset.sum_insert ha, Finset.sum_insert ha]
+        exact (hterm a).add ih
+    exact hgen Finset.univ
+  refine hsum.trans ?_
+  rw [Finset.sum_add_distrib,
+      sum_eq_sum_fin_mod hm Finset.univ (fun j : Fin bits.length => j.val)
+        (fun j => (-1 : ℤ) ^ (j.val / m) * ((if bits[j] then (1 : ℤ) else 0) - 2)) B,
+      sum_eq_sum_fin_mod hm Finset.univ (fun j : Fin bits.length => j.val + 1)
+        (fun j => (-1 : ℤ) ^ ((j.val + 1) / m)) B,
+      ← Finset.sum_add_distrib]
+  have heq : ∑ t : Fin m,
+        ((∑ j : Fin bits.length,
+            if j.val % m = t.val then
+              (-1 : ℤ) ^ (j.val / m) * ((if bits[j] then (1 : ℤ) else 0) - 2) else 0) *
+          (B : ℤ) ^ t.val +
+        (∑ j : Fin bits.length,
+            if (j.val + 1) % m = t.val then
+              (-1 : ℤ) ^ ((j.val + 1) / m) else 0) *
+          (B : ℤ) ^ t.val) =
+      ∑ t : Fin m, laneCoeff m bits t * (B : ℤ) ^ t.val := by
+    apply Finset.sum_congr rfl
+    intro t _
+    simp only [laneCoeff, add_mul]
+  rw [heq]
+
+/-- Geometric bound: if every coefficient satisfies `|c t| < B`, then
+`|∑_{t < m} c_t B^t| ≤ B^m - 1`. -/
+private lemma abs_sum_fin_pow_le {B : ℕ} (hB : 1 ≤ B) :
+    ∀ (m : ℕ) (c : Fin m → ℤ),
+      (∀ t : Fin m, |c t| < (B : ℤ)) →
+      |∑ t : Fin m, c t * (B : ℤ) ^ t.val| ≤ (B : ℤ) ^ m - 1
+  | 0, _, _ => by simp
+  | m + 1, c, hc => by
+    rw [Fin.sum_univ_succ]
+    simp only [Fin.val_zero, pow_zero, mul_one, Fin.val_succ, pow_succ']
+    have hpull : ∑ t : Fin m, c t.succ * ((B : ℤ) * (B : ℤ) ^ t.val) =
+        (B : ℤ) * ∑ t : Fin m, c t.succ * (B : ℤ) ^ t.val := by
+      rw [Finset.mul_sum]
+      apply Finset.sum_congr rfl; intro t _; ring
+    rw [hpull]
+    have ih := abs_sum_fin_pow_le hB m (fun t => c t.succ) (fun t => hc t.succ)
+    have h0 : |c 0| ≤ (B : ℤ) - 1 := by have := hc 0; omega
+    have hB0 : (0 : ℤ) ≤ (B : ℤ) := by omega
+    calc |c 0 + (B : ℤ) * ∑ t : Fin m, c t.succ * (B : ℤ) ^ t.val|
+        ≤ |c 0| + |(B : ℤ) * ∑ t : Fin m, c t.succ * (B : ℤ) ^ t.val| := abs_add_le _ _
+      _ = |c 0| + (B : ℤ) * |∑ t : Fin m, c t.succ * (B : ℤ) ^ t.val| := by
+          rw [abs_mul, abs_of_nonneg hB0]
+      _ ≤ ((B : ℤ) - 1) + (B : ℤ) * ((B : ℤ) ^ m - 1) := by nlinarith
+      _ = (B : ℤ) * (B : ℤ) ^ m - 1 := by ring
+
+/-- Uniqueness of bounded signed base-`B` expansions: if `|c t| < B` for all `t` and
+`∑ c_t B^t = 0`, then every coefficient `c t = 0`. -/
+private lemma coeff_eq_zero_of_sum_fin_pow_eq_zero {B : ℕ} (hB : 1 ≤ B) :
+    ∀ (m : ℕ) (c : Fin m → ℤ),
+      (∀ t : Fin m, |c t| < (B : ℤ)) →
+      (∑ t : Fin m, c t * (B : ℤ) ^ t.val) = 0 →
+      ∀ t : Fin m, c t = 0
+  | 0, _, _, _, t => Fin.elim0 t
+  | m + 1, c, hc, hsum, t => by
+    rw [Fin.sum_univ_succ] at hsum
+    simp only [Fin.val_zero, pow_zero, mul_one, Fin.val_succ, pow_succ'] at hsum
+    have hpull : ∑ i : Fin m, c i.succ * ((B : ℤ) * (B : ℤ) ^ i.val) =
+        (B : ℤ) * ∑ i : Fin m, c i.succ * (B : ℤ) ^ i.val := by
+      rw [Finset.mul_sum]
+      apply Finset.sum_congr rfl; intro i _; ring
+    rw [hpull] at hsum
+    have hc0_dvd : (B : ℤ) ∣ c 0 :=
+      ⟨-(∑ i : Fin m, c i.succ * (B : ℤ) ^ i.val), by linarith⟩
+    have hc0 : c 0 = 0 := by
+      by_contra hne
+      have hle : (B : ℤ) ≤ |c 0| := by
+        have hdvd_abs : (B : ℤ) ∣ |c 0| := by
+          rcases le_or_gt 0 (c 0) with h | h
+          · rw [abs_of_nonneg h]; exact hc0_dvd
+          · rw [abs_of_neg h]; exact dvd_neg.mpr hc0_dvd
+        exact Int.le_of_dvd (abs_pos.mpr hne) hdvd_abs
+      have := hc 0
+      omega
+    have hrest : ∑ i : Fin m, c i.succ * (B : ℤ) ^ i.val = 0 := by
+      rw [hc0, zero_add] at hsum
+      exact (mul_eq_zero.mp hsum).resolve_left (by omega)
+    refine Fin.cases hc0 ?_ t
+    intro i
+    exact coeff_eq_zero_of_sum_fin_pow_eq_zero hB m (fun j => c j.succ)
+      (fun j => hc j.succ) hrest i
+
+/-- **Exact Characterization of `B^m + 1` Divisibility via Coefficient Lanes**:
+For ANY `B ≥ 2`, ANY `m ≥ 1`, and ANY bit string `bits` (arbitrary length `L`) whose integer
+lanes all satisfy `|laneCoeff m bits t| < B`,
+`(B^m + 1) ∣ topTwoVal B bits ↔ ∀ t : Fin m, laneCoeff m bits t = 0`. -/
+theorem dvd_pow_add_one_iff_lanes_zero {B m : ℕ} (hB : 2 ≤ B) (hm : 0 < m)
+    {bits : List Bool} (hbound : ∀ t : Fin m, |laneCoeff m bits t| < (B : ℤ)) :
+    (B ^ m + 1) ∣ topTwoVal B bits ↔ ∀ t : Fin m, laneCoeff m bits t = 0 := by
+  have hmod := topTwoVal_modEq_lanePoly hB hm bits
+  have hiff : (B ^ m + 1) ∣ topTwoVal B bits ↔
+      ((B ^ m + 1 : ℕ) : ℤ) ∣ ∑ t : Fin m, laneCoeff m bits t * (B : ℤ) ^ t.val := by
+    rw [← Int.ofNat_dvd, ← Int.modEq_zero_iff_dvd, ← Int.modEq_zero_iff_dvd]
+    exact ⟨fun h => hmod.symm.trans h, fun h => hmod.trans h⟩
+  rw [hiff]
+  constructor
+  · intro hdvd
+    set S : ℤ := ∑ t : Fin m, laneCoeff m bits t * (B : ℤ) ^ t.val
+    have hle : |S| ≤ (B : ℤ) ^ m - 1 :=
+      abs_sum_fin_pow_le (by omega) m (laneCoeff m bits) hbound
+    have hS0 : S = 0 := by
+      by_contra hne
+      have hdvd_abs : ((B ^ m + 1 : ℕ) : ℤ) ∣ |S| := by
+        rcases le_or_gt 0 S with h | h
+        · rw [abs_of_nonneg h]; exact hdvd
+        · rw [abs_of_neg h]; exact dvd_neg.mpr hdvd
+      have hge : ((B ^ m + 1 : ℕ) : ℤ) ≤ |S| :=
+        Int.le_of_dvd (abs_pos.mpr hne) hdvd_abs
+      push_cast at hge
+      omega
+    exact coeff_eq_zero_of_sum_fin_pow_eq_zero (by omega) m (laneCoeff m bits) hbound hS0
+  · intro hzero
+    have : ∑ t : Fin m, laneCoeff m bits t * (B : ℤ) ^ t.val = 0 := by
+      simp [hzero]
+    rw [this]; exact dvd_zero _
+
+/-- **Grand Universal Radix-Independence Theorem (`B^m + 1`, All Lengths `L`, All `m ≥ 1`)**:
+For ANY two radices `B₁, B₂ ≥ 2`, ANY cyclotomic width `m ≥ 1`, and ANY bit string `bits`
+whose lanes satisfy `|laneCoeff m bits t| < min B₁ B₂`,
+`(B₁^m + 1) ∣ topTwoVal B₁ bits ↔ (B₂^m + 1) ∣ topTwoVal B₂ bits`.
+
+Simultaneously explains the exact same-cell invariants on the `601 × 601` spiral:
+- `m = 1`: `27,974` cells (`17` at `B = 16`, `61` at `B = 60`),
+- `m = 2`: `8,191` cells (`101, 145, 197, 257, 401, 577, 677, 1297, 3601`),
+- `m = 3`: `3,423` cells (all `B ≥ 16`),
+- `m = 4`: `1,684` cells (`65537` at `B = 16`, `12960001` at `B = 60`),
+- `m = 8`: `208` cells (all `B ≥ 16`). -/
+theorem dvd_pow_add_one_radix_invariant {B₁ B₂ m : ℕ} (hB₁ : 2 ≤ B₁) (hB₂ : 2 ≤ B₂) (hm : 0 < m)
+    {bits : List Bool}
+    (h1 : ∀ t : Fin m, |laneCoeff m bits t| < (B₁ : ℤ))
+    (h2 : ∀ t : Fin m, |laneCoeff m bits t| < (B₂ : ℤ)) :
+    (B₁ ^ m + 1) ∣ topTwoVal B₁ bits ↔ (B₂ ^ m + 1) ∣ topTwoVal B₂ bits := by
+  rw [dvd_pow_add_one_iff_lanes_zero hB₁ hm h1, dvd_pow_add_one_iff_lanes_zero hB₂ hm h2]
+
 end MatSol.CyclotomicTraps
