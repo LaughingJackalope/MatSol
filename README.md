@@ -65,6 +65,18 @@ Lifts Section 4 into Mathlib's `Nat.ofDigits` / `Nat.digits` API (aligning with 
 
 ---
 
+## Interactive Explorer — [`explorer/index.html`](explorer/index.html)
+
+**Prime Ray Rainbow Explorer** is a zero-dependency, single-file offline web app (inspired by the `/agents/` thread) tying all three theorem families into interactive visuals:
+
+1. **Ray Rainbow**: explore `Q(m) = 4m² + bm + c` in Bases `10, 12, 16, 20, 60, 120` (barcode matrix or growing spiral), live `E_B(Q) / φ(B)` ceiling badge, `ωₚ(Q) ∈ {0, 1, 2}` local factor panel, live empirical vs. Bateman–Horn density curve, **Extreme Contrast Compare** (`(0,0)` vs `(2,2)`), **Eyeball Challenge**, and one-click PNG export.
+2. **Chebyshev Race**: live animated prime race up to `X = 2,000,000` in Bases `12, 16, 20, 60, 120`, highlighting quadratic residues (`{01, 49}`) and watching the `7:1` → `15:1` asymmetry emerge.
+3. **`Bᵐ + 1` Lane Invariance**: exact `BigInt` top-two-digit sub-spiral where toggling between Bases `10, 12, 14, 16, 20, 24, 26, 36, 60` keeps the exact same cells lit up, with a hover/click cell inspector and live `laneCoeff` bar diagram.
+
+Open `explorer/index.html` directly in any browser (no build step required).
+
+---
+
 ## Building & Verifying
 
 Requires [`elan`](https://github.com/leanprover/elan) (Lean `v4.36.0`).

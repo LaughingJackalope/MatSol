@@ -1,0 +1,1393 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prime Ray Rainbow Explorer — MatSol</title>
+<style>
+  :root {
+    --bg: #0b0f14;
+    --panel: #121821;
+    --panel-2: #171f2b;
+    --border: #263041;
+    --text: #e6edf3;
+    --muted: #8b98a8;
+    --accent: #58a6ff;
+    --green: #39d353;
+    --amber: #e3b341;
+    --red: #f85149;
+    --purple: #bc8cff;
+    --orange: #ffa657;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0;
+    background: var(--bg); color: var(--text);
+    font-family: var(--sans); font-size: 14px; line-height: 1.45;
+  }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  header {
+    padding: 14px 20px;
+    border-bottom: 1px solid var(--border);
+    background: linear-gradient(180deg, #101620, #0b0f14);
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+  }
+  .brand h1 {
+    margin: 0; font-size: 18px; letter-spacing: 0.2px;
+    display: flex; align-items: center; gap: 10px;
+  }
+  .brand .sub {
+    margin-top: 2px; font-size: 12px; color: var(--muted); font-family: var(--mono);
+  }
+  .tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+  .tab {
+    background: var(--panel); color: var(--muted);
+    border: 1px solid var(--border); border-radius: 7px;
+    padding: 7px 13px; cursor: pointer; font-family: var(--mono); font-size: 12.5px;
+    transition: all 0.12s ease;
+  }
+  .tab:hover { color: var(--text); border-color: #3d4d66; }
+  .tab.active {
+    color: #fff; background: #1d2d44; border-color: var(--accent);
+    box-shadow: 0 0 0 1px rgba(88,166,255,0.25) inset;
+  }
+  main { padding: 16px 20px 28px; max-width: 1460px; margin: 0 auto; }
+  .view { display: none; }
+  .view.active { display: block; }
+  .grid-ray {
+    display: grid; grid-template-columns: minmax(0, 1fr) 365px; gap: 16px;
+    align-items: start;
+  }
+  @media (max-width: 1060px) { .grid-ray { grid-template-columns: 1fr; } }
+  .card {
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: 10px; padding: 14px;
+  }
+  .card + .card { margin-top: 14px; }
+  .card h2 {
+    margin: 0 0 10px; font-size: 13px; text-transform: uppercase;
+    letter-spacing: 0.7px; color: var(--muted); font-family: var(--mono);
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  }
+  .controls {
+    display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center;
+    margin-bottom: 12px;
+  }
+  .ctrl {
+    display: flex; flex-direction: column; gap: 3px; font-size: 11px;
+    color: var(--muted); font-family: var(--mono);
+  }
+  .ctrl-row { display: flex; align-items: center; gap: 6px; }
+  select, input[type="number"], button {
+    background: var(--panel-2); color: var(--text);
+    border: 1px solid var(--border); border-radius: 6px;
+    padding: 5px 9px; font-family: var(--mono); font-size: 12px;
+  }
+  input[type="number"] { width: 78px; }
+  input[type="range"] { accent-color: var(--accent); cursor: pointer; }
+  button { cursor: pointer; transition: border-color 0.12s, background 0.12s; }
+  button:hover { border-color: var(--accent); background: #1c2738; }
+  button.primary {
+    background: #1a3352; border-color: var(--accent); color: #fff; font-weight: 600;
+  }
+  button.active-toggle {
+    background: #2b1f40; border-color: var(--purple); color: #e8d5ff;
+  }
+  button.warn-toggle {
+    background: #3a2612; border-color: var(--amber); color: #ffe09a;
+  }
+  .badges {
+    display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+    margin-bottom: 10px; font-family: var(--mono); font-size: 12px;
+  }
+  .badge {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 4px 10px; border-radius: 999px;
+    border: 1px solid var(--border); background: var(--panel-2);
+  }
+  .badge.ceiling {
+    border-color: var(--amber); color: #ffd97d; background: rgba(227,179,65,0.12);
+    box-shadow: 0 0 12px rgba(227,179,65,0.15);
+  }
+  .badge.ok { border-color: var(--green); color: #7ee787; background: rgba(57,211,83,0.1); }
+  .badge.warn { border-color: var(--red); color: #ffa198; background: rgba(248,81,73,0.12); }
+  .badge.info { border-color: var(--accent); color: #a5d6ff; background: rgba(88,166,255,0.1); }
+  canvas {
+    display: block; width: 100%; border-radius: 8px;
+    background: #070a0f; border: 1px solid #1e2734;
+  }
+  .legend-strip {
+    display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px;
+    font-family: var(--mono); font-size: 10.5px;
+  }
+  .swatch {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 2px 6px; border-radius: 4px; background: var(--panel-2);
+    border: 1px solid #222d3c; color: var(--muted);
+  }
+  .swatch.active { color: var(--text); border-color: #465a75; }
+  .swatch i { display: inline-block; width: 9px; height: 9px; border-radius: 2px; }
+  .factor-table {
+    width: 100%; border-collapse: collapse; font-family: var(--mono); font-size: 11.5px;
+  }
+  .factor-table th, .factor-table td {
+    padding: 5px 4px; border-bottom: 1px solid #1c2430; text-align: center;
+  }
+  .factor-table th { color: var(--muted); font-weight: 500; font-size: 10.5px; }
+  .factor-table tr.divides-B { background: rgba(88,166,255,0.08); }
+  .pill {
+    display: inline-block; padding: 1px 6px; border-radius: 999px; font-weight: 600;
+    font-size: 11px;
+  }
+  .pill.w0 { background: rgba(57,211,83,0.18); color: #7ee787; }
+  .pill.w1 { background: rgba(227,179,65,0.18); color: #ffd97d; }
+  .pill.w2 { background: rgba(248,81,73,0.18); color: #ffa198; }
+  .kpis {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 10px; margin-bottom: 12px;
+  }
+  .kpi {
+    background: var(--panel-2); border: 1px solid var(--border);
+    border-radius: 8px; padding: 9px 11px; font-family: var(--mono);
+  }
+  .kpi .lbl { font-size: 10.5px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.4px; }
+  .kpi .val { font-size: 18px; font-weight: 700; margin-top: 2px; color: #fff; }
+  .kpi .hint { font-size: 10.5px; color: var(--muted); margin-top: 1px; }
+  .challenge-box {
+    background: linear-gradient(135deg, rgba(188,140,255,0.10), rgba(88,166,255,0.08));
+    border: 1px dashed rgba(188,140,255,0.55);
+    border-radius: 8px; padding: 12px; text-align: center;
+  }
+  .challenge-box .btns { display: flex; justify-content: center; gap: 6px; margin: 6px 0; flex-wrap: wrap; }
+  .hidden-panel { filter: blur(6px); pointer-events: none; user-select: none; opacity: 0.35; }
+  .lane-grid {
+    display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(300px, 1fr); gap: 16px;
+    align-items: start;
+  }
+  @media (max-width: 980px) { .lane-grid { grid-template-columns: 1fr; } }
+  .inspector {
+    font-family: var(--mono); font-size: 12px; background: var(--panel-2);
+    border: 1px solid var(--border); border-radius: 8px; padding: 11px;
+    word-break: break-all;
+  }
+  .inspector .kv { margin-bottom: 6px; }
+  .inspector .k { color: var(--muted); }
+  .note { font-size: 12px; color: var(--muted); margin-top: 8px; }
+  footer {
+    text-align: center; padding: 14px 20px 24px;
+    font-family: var(--mono); font-size: 11.5px; color: var(--muted);
+    border-top: 1px solid #161d27; margin-top: 18px;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <h1><span style="background:linear-gradient(90deg,#f78166,#e3b341,#39d353,#58a6ff,#bc8cff);-webkit-background-clip:text;color:transparent;">Prime Ray Rainbow Explorer</span></h1>
+    <div class="sub">Interactive companion to MatSol (Lean 4.36.0 · 84 theorems · 0 sorry · standard axioms only)</div>
+  </div>
+  <nav class="tabs" role="tablist">
+    <button class="tab active" data-tab="ray">1. Ray Rainbow</button>
+    <button class="tab" data-tab="chebyshev">2. Chebyshev Race</button>
+    <button class="tab" data-tab="lanes">3. Bᵐ+1 Lane Invariance</button>
+  </nav>
+</header>
+
+<main>
+  <!-- ==================== TAB 1: RAY RAINBOW ==================== -->
+  <section id="view-ray" class="view active">
+    <div class="grid-ray">
+      <div>
+        <div class="card">
+          <h2>
+            <span>Ray Canvas — Q(m) = 4m² + bm + c</span>
+            <span style="display:flex;gap:6px;flex-wrap:wrap;">
+              <button id="btn-compare" title="Side-by-side (ω₃,ω₅)=(0,0) vs (2,2)">Extreme Contrast Compare</button>
+              <button id="btn-export-ray" class="primary">Export PNG</button>
+            </span>
+          </h2>
+          <div class="controls">
+            <label class="ctrl">Preset
+              <select id="ray-preset">
+                <option value="2,41">Base-60 Ceiling / · Euler-like (2, 41) [ω₃=0, ω₅=0]</option>
+                <option value="0,7">Base-60 Ceiling \ · (0, 7) [ω₃=0, ω₅=0]</option>
+                <option value="2,17">Base-60 Ceiling / · (2, 17) [ω₃=0, ω₅=0]</option>
+                <option value="0,3">Base-12 Mono \ · (0, 3) [ω₃=1, ω₅=0]</option>
+                <option value="0,11">Extreme Low \ · (0, 11) [ω₃=2, ω₅=2]</option>
+                <option value="2,3">Extreme Low / · (2, 3) [ω₃=2, ω₅=2]</option>
+                <option value="0,13">Base-60 \ · (0, 13) [ω₃=0, ω₅=0]</option>
+                <option value="2,43">Base-60 / · (2, 43) [ω₃=1, ω₅=2]</option>
+                <option value="custom">Custom (b, c)</option>
+              </select>
+            </label>
+            <label class="ctrl">Base B
+              <select id="ray-base">
+                <option value="10">10 (φ=4)</option>
+                <option value="12">12 (φ=4)</option>
+                <option value="16">16 (φ=8)</option>
+                <option value="20">20 (φ=8)</option>
+                <option value="60" selected>60 (φ=16)</option>
+                <option value="120">120 (φ=32)</option>
+              </select>
+            </label>
+            <label class="ctrl">b (even)
+              <input id="ray-b" type="number" step="2" value="2" min="-200" max="200">
+            </label>
+            <label class="ctrl">c (odd)
+              <input id="ray-c" type="number" step="2" value="41" min="1" max="999">
+            </label>
+            <label class="ctrl">View
+              <select id="ray-view-mode">
+                <option value="barcode">Prime Barcode Matrix</option>
+                <option value="spiral">Growing Spiral Ray</option>
+              </select>
+            </label>
+            <label class="ctrl" style="flex:1;min-width:170px;">Length L: <span id="ray-L-label" style="color:#fff">2,500</span>
+              <input id="ray-L" type="range" min="20" max="15000" step="10" value="2500">
+            </label>
+          </div>
+
+          <div id="ray-badges" class="badges"></div>
+          <canvas id="ray-canvas" width="960" height="420"></canvas>
+          <div id="ray-legend" class="legend-strip"></div>
+        </div>
+
+        <div class="card">
+          <h2>
+            <span>Observed Residue Counts (Last Digit mod B)</span>
+            <span id="ray-dist-meta" style="color:var(--text);font-weight:400;"></span>
+          </h2>
+          <canvas id="ray-dist-canvas" width="960" height="175"></canvas>
+        </div>
+      </div>
+
+      <!-- SIDE PANEL -->
+      <div>
+        <div class="card">
+          <h2>
+            <span>Eyeball Challenge</span>
+            <button id="btn-challenge">Start Challenge</button>
+          </h2>
+          <div id="challenge-ui" style="display:none;" class="challenge-box">
+            <div style="font-size:12px;color:#e8d5ff;margin-bottom:6px;">
+              Guess <b>ω₃</b> and <b>ω₅</b> purely from the rainbow richness!
+            </div>
+            <div class="ctrl-row" style="justify-content:center;">
+              <span style="font-family:var(--mono);font-size:12px;">ω₃:</span>
+              <div class="btns" id="guess-w3">
+                <button data-v="0">0 (rich)</button>
+                <button data-v="1">1</button>
+                <button data-v="2">2 (poor)</button>
+              </div>
+            </div>
+            <div class="ctrl-row" style="justify-content:center;">
+              <span style="font-family:var(--mono);font-size:12px;">ω₅:</span>
+              <div class="btns" id="guess-w5">
+                <button data-v="0">0 (rich)</button>
+                <button data-v="1">1</button>
+                <button data-v="2">2 (poor)</button>
+              </div>
+            </div>
+            <div style="margin-top:8px;display:flex;gap:8px;justify-content:center;">
+              <button id="btn-reveal" class="primary">Reveal Answer</button>
+              <button id="btn-next-challenge">Random Ray</button>
+            </div>
+            <div id="challenge-result" style="margin-top:8px;font-family:var(--mono);font-size:12px;"></div>
+          </div>
+          <div id="challenge-hint" class="note" style="margin-top:0;">
+            Hide local factors and test if you can read <code>ω₃, ω₅</code> straight off the color spectrum.
+          </div>
+        </div>
+
+        <div class="card" id="local-factors-card">
+          <h2>
+            <span>Local Factor Panel (MatSol.ChiralCRT)</span>
+            <span id="factor-status" style="color:var(--green);font-weight:400;"></span>
+          </h2>
+          <table class="factor-table">
+            <thead>
+              <tr>
+                <th>p</th>
+                <th>ωₚ(Q)</th>
+                <th>Eₚ(Q)</th>
+                <th>(p±1)/2</th>
+                <th>BH factor</th>
+              </tr>
+            </thead>
+            <tbody id="factor-tbody"></tbody>
+          </table>
+          <div class="note" id="factor-note"></div>
+        </div>
+
+        <div class="card">
+          <h2>
+            <span>Empirical vs. Bateman–Horn Density</span>
+            <span id="bh-summary" style="color:var(--amber);font-weight:400;"></span>
+          </h2>
+          <canvas id="bh-canvas" width="340" height="190"></canvas>
+          <div class="note">
+            Expected count: <code>C(Q) · ∑ 1 / ln(Q(m))</code> with Euler product over <code>p ≤ 2000</code>.
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== TAB 2: CHEBYSHEV RACE ==================== -->
+  <section id="view-chebyshev" class="view">
+    <div class="card">
+      <h2>
+        <span>Chebyshev Root-Multiplicity Race in (ℤ/Bℤ)ˣ</span>
+        <span style="display:flex;gap:6px;">
+          <button id="btn-cheb-play" class="primary">▶ Play</button>
+          <button id="btn-export-cheb">Export PNG</button>
+        </span>
+      </h2>
+      <div class="controls">
+        <label class="ctrl">Base B
+          <select id="cheb-base">
+            <option value="12">12 (φ=4, R=4, 1 QR)</option>
+            <option value="16">16 (φ=8, R=4, 2 QRs)</option>
+            <option value="20">20 (φ=8, R=4, 2 QRs)</option>
+            <option value="60">60 (φ=16, R=8, 2 QRs)</option>
+            <option value="120" selected>120 (φ=32, R=16, 2 QRs)</option>
+          </select>
+        </label>
+        <label class="ctrl">Sort order
+          <select id="cheb-sort">
+            <option value="count">By prime count (rank)</option>
+            <option value="residue">By residue a</option>
+          </select>
+        </label>
+        <label class="ctrl" style="flex:1;min-width:240px;">Prime limit X: <span id="cheb-X-label" style="color:#fff">361,201</span>
+          <input id="cheb-X" type="range" min="1000" max="2000000" step="1000" value="361201">
+        </label>
+      </div>
+      <div id="cheb-kpis" class="kpis"></div>
+      <canvas id="cheb-canvas" width="1200" height="500"></canvas>
+      <div class="note">
+        Thick purple/cyan outlines mark quadratic residues <code>a ∈ (ℤ/Bℤ)ˣ²</code> (each absorbs <code>R_B(1)</code> square roots; all non-residues absorb <code>0</code>).
+        Watch the <b>7:1</b> asymmetry in Base 60 jump to <b>15:1</b> in Base 120 as <code>{01, 49}</code> stay anchored at the bottom.
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== TAB 3: B^m + 1 LANE INVARIANCE ==================== -->
+  <section id="view-lanes" class="view">
+    <div class="lane-grid">
+      <div class="card">
+        <h2>
+          <span>Top-Two Digit Sub-Spiral {B-2, B-1}ᴮ⁺ — Bᵐ + 1 Trap Cells</span>
+          <button id="btn-export-lane">Export PNG</button>
+        </h2>
+        <div class="controls">
+          <label class="ctrl">Base B
+            <select id="lane-base">
+              <option value="10">10 ({8,9})</option>
+              <option value="12">12 ({A,B})</option>
+              <option value="14">14 ({C,D})</option>
+              <option value="16" selected>16 ({E,F} → 17, 257, 65537)</option>
+              <option value="20">20 ({I,J} → 21, 401)</option>
+              <option value="24">24 ({22,23})</option>
+              <option value="26">26 ({24,25})</option>
+              <option value="36">36 ({34,35})</option>
+              <option value="60">60 ({58,59} → 61, 3601, 12.9M)</option>
+            </select>
+          </label>
+          <label class="ctrl">Cyclotomic width m (Bᵐ+1)
+            <select id="lane-m">
+              <option value="1">m=1 (B+1)</option>
+              <option value="2" selected>m=2 (B²+1)</option>
+              <option value="3">m=3 (B³+1)</option>
+              <option value="4">m=4 (B⁴+1)</option>
+              <option value="8">m=8 (B⁸+1)</option>
+            </select>
+          </label>
+          <label class="ctrl">Grid radius R
+            <select id="lane-R">
+              <option value="45">91×91 (8,281 cells)</option>
+              <option value="65" selected>131×131 (17,161 cells)</option>
+              <option value="90">181×181 (32,761 cells)</option>
+            </select>
+          </label>
+          <button id="btn-jump-hit" class="primary">Jump to Hit Cell</button>
+        </div>
+        <div id="lane-badges" class="badges"></div>
+        <canvas id="lane-canvas" width="680" height="520" style="cursor:crosshair;"></canvas>
+        <div class="note">
+          Bright orange cells are even-indexed <code>k</code> whose <b>exact BigInt</b> value <code>topTwoVal(B, bits)</code> is divisible by <code>Bᵐ + 1</code>.
+          Toggle between Bases <code>10, 12, 14, 16, 20, 24, 26, 36, 60</code> — the lit pattern does <b>not move a single pixel</b>!
+          Click or hover any odd-sublattice cell to inspect its integer lane coefficients.
+        </div>
+      </div>
+
+      <div>
+        <div class="card">
+          <h2><span>Cell Inspector &amp; Exact BigInt Check</span></h2>
+          <div id="lane-inspector" class="inspector">
+            Hover or click a checkerboard cell on the spiral (or hit <b>Jump to Hit Cell</b>).
+          </div>
+        </div>
+        <div class="card">
+          <h2><span>Coefficient Lanes cₜ (Independent of B!)</span></h2>
+          <canvas id="lane-bars-canvas" width="420" height="240"></canvas>
+          <div class="note">
+            <code>((B−2)+βⱼ)Bʲ = (βⱼ−2)Bʲ + Bʲ⁺¹</code> reduced by <code>Bᵏ ≡ (−1)⌊ᵏ/ᵐ⌋ Bᵏ mod ᵐ</code>.
+            Whenever every lane satisfies <code>|cₜ| &lt; B</code>, <code>(Bᵐ+1) ∣ val ⇔ ∀t, cₜ = 0</code>.
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  Built on <a href="https://github.com/LaughingJackalope/MatSol" target="_blank" rel="noopener">LaughingJackalope/MatSol</a>
+  · Pure client-side JS (zero dependencies, BigInt-exact verification, deterministic Miller–Rabin)
+  · Concept inspired by the <code>/agents/</code> thread
+</footer>
+
+<script>
+"use strict";
+
+/* ===================== MATH PRIMITIVES ===================== */
+function gcd(a, b) {
+  a = Math.abs(a); b = Math.abs(b);
+  while (b) { const t = a % b; a = b; b = t; }
+  return a;
+}
+
+function totient(n) {
+  let r = 0;
+  for (let i = 1; i <= n; i++) if (gcd(i, n) === 1) r++;
+  return r;
+}
+
+function coprimeResidues(B) {
+  const res = [];
+  for (let a = 1; a < B; a++) if (gcd(a, B) === 1) res.push(a);
+  return res;
+}
+
+function rainbowColor(idx, total, alpha = 1) {
+  const hue = (idx / Math.max(1, total)) * 315; // crisp red -> violet spectrum
+  return `hsla(${hue.toFixed(1)}, 88%, 62%, ${alpha})`;
+}
+
+// Fast deterministic Miller-Rabin for 64-bit / BigInt safe values (all our Q(m) < 10^10)
+function isPrime(n) {
+  if (n < 2) return false;
+  const small = [2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37];
+  for (const p of small) {
+    if (n === p) return true;
+    if (n % p === 0) return false;
+  }
+  let d = n - 1, s = 0;
+  while ((d & 1) === 0) { d /= 2; s++; }
+  // Deterministic bases for n < 3.317e24 (BigInt avoids precision overflow on mulMod)
+  const nb = BigInt(n), db = BigInt(d);
+  const bases = n < 4759123141 ? [2n, 7n, 61n] : [2n, 3n, 5n, 7n, 11n, 13n, 17n, 19n, 23n, 29n, 31n, 37n];
+  for (const a of bases) {
+    if (a >= nb) continue;
+    let x = modPowBig(a, db, nb);
+    if (x === 1n || x === nb - 1n) continue;
+    let ok = false;
+    for (let r = 1; r < s; r++) {
+      x = (x * x) % nb;
+      if (x === nb - 1n) { ok = true; break; }
+    }
+    if (!ok) return false;
+  }
+  return true;
+}
+
+function modPowBig(base, exp, mod) {
+  let result = 1n;
+  base %= mod;
+  while (exp > 0n) {
+    if (exp & 1n) result = (result * base) % mod;
+    base = (base * base) % mod;
+    exp >>= 1n;
+  }
+  return result;
+}
+
+// Sieve primes up to limit (fast Uint8Array)
+function sieveFlags(limit) {
+  const isP = new Uint8Array(limit + 1);
+  isP.fill(1);
+  isP[0] = 0; isP[1] = 0;
+  const rt = Math.floor(Math.sqrt(limit));
+  for (let i = 2; i <= rt; i++) {
+    if (isP[i]) {
+      for (let j = i * i; j <= limit; j += i) isP[j] = 0;
+    }
+  }
+  return isP;
+}
+
+const SMALL_PRIMES_2000 = (() => {
+  const f = sieveFlags(2000);
+  const ps = [];
+  for (let i = 2; i <= 2000; i++) if (f[i]) ps.push(i);
+  return ps;
+})();
+
+function modPos(x, m) { return ((x % m) + m) % m; }
+
+function omegaP(p, b, c) {
+  let cnt = 0;
+  const bm = modPos(b, p), cm = modPos(c, p);
+  for (let m = 0; m < p; m++) {
+    if ((4 * m * m + bm * m + cm) % p === 0) cnt++;
+  }
+  return cnt;
+}
+
+// Fast Legendre symbol (a/p) for odd prime p
+function legendre(a, p) {
+  a = modPos(a, p);
+  if (a === 0) return 0;
+  let r = 1, e = (p - 1) >> 1;
+  while (e > 0) {
+    if (e & 1) r = (r * a) % p;
+    a = (a * a) % p;
+    e >>= 1;
+  }
+  return r === p - 1 ? -1 : r;
+}
+
+function omegaPFast(p, b, c) {
+  if (p === 2) return (c & 1) === 0 ? (b & 1 ? 1 : 2) : 0;
+  // 4m^2 + bm + c = 0 <=> (8m + b)^2 = b^2 - 16c (mod p)
+  const leg = legendre(b * b - 16 * c, p);
+  return leg === 0 ? 1 : (leg === 1 ? 2 : 0);
+}
+
+function algebraicEndingSet(B, b, c) {
+  const s = new Set();
+  for (let m = 0; m < B; m++) {
+    const v = modPos(4 * m * m + b * m + c, B);
+    if (gcd(v, B) === 1) s.add(v);
+  }
+  return s;
+}
+
+function primeFactors(n) {
+  const out = [];
+  let x = n;
+  for (let p = 2; p * p <= x; p++) {
+    if (x % p === 0) {
+      let e = 0;
+      while (x % p === 0) { x /= p; e++; }
+      out.push([p, e]);
+    }
+  }
+  if (x > 1) out.push([x, 1]);
+  return out;
+}
+
+function bhConstant(b, c) {
+  let C = 1.0;
+  for (const p of SMALL_PRIMES_2000) {
+    const w = omegaPFast(p, b, c);
+    C *= (1 - w / p) / (1 - 1 / p);
+  }
+  return C;
+}
+
+function isDiscSquare(b, c) {
+  const d = b * b - 16 * c;
+  if (d < 0) return false;
+  const r = Math.floor(Math.sqrt(d));
+  return r * r === d;
+}
+
+function formatDigit(a, B) {
+  if (B <= 16) return a.toString(16).toUpperCase();
+  if (B === 20) return a < 10 ? String(a) : String.fromCharCode(55 + a);
+  return String(a).padStart(String(B - 1).length, "0");
+}
+
+function ulamVal(x, y) {
+  if (x === 0 && y === 0) return 1;
+  const r = Math.max(Math.abs(x), Math.abs(y));
+  if (y === r && x < r && x >= -r) return 4 * r * r - r - x + 1;
+  if (x === -r && y < r && y >= -r) return 4 * r * r + r - y + 1;
+  if (y === -r && x > -r && x <= r) return 4 * r * r + 3 * r + x + 1;
+  return 4 * r * r - 3 * r + y + 1;
+}
+
+function exportCanvas(canvasId, filename) {
+  const c = document.getElementById(canvasId);
+  const a = document.createElement("a");
+  a.download = filename;
+  a.href = c.toDataURL("image/png");
+  a.click();
+}
+
+/* ===================== TAB SWITCHING ===================== */
+document.querySelectorAll(".tab").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".tab").forEach(b => b.classList.remove("active"));
+    document.querySelectorAll(".view").forEach(v => v.classList.remove("active"));
+    btn.classList.add("active");
+    const target = btn.dataset.tab;
+    document.getElementById("view-" + target).classList.add("active");
+    if (target === "chebyshev") ensureChebyshevAndRender();
+    if (target === "lanes") renderLanes();
+  });
+});
+
+/* ===================== TAB 1: RAY RAINBOW ===================== */
+const rayState = {
+  compare: false,
+  challenge: false,
+  guessW3: null,
+  guessW5: null,
+  revealed: false,
+  streak: 0,
+};
+
+function computeRayData(b, c, L, B) {
+  const primes = [];
+  const counts = new Map();
+  const cop = coprimeResidues(B);
+  for (const a of cop) counts.set(a, 0);
+  const C = bhConstant(b, c);
+  const curveObs = [];
+  const curveBH = [];
+  let obsSum = 0, bhSum = 0;
+  const stride = Math.max(1, Math.floor(L / 180));
+  for (let m = 0; m < L; m++) {
+    const val = 4 * m * m + b * m + c;
+    if (val > 2) bhSum += C / Math.log(val);
+    if (val > 1 && isPrime(val)) {
+      obsSum++;
+      const r = val % B;
+      primes.push({ m, val, r });
+      if (counts.has(r)) counts.set(r, counts.get(r) + 1);
+    }
+    if ((m + 1) % stride === 0 || m === L - 1) {
+      curveObs.push({ m: m + 1, y: obsSum });
+      curveBH.push({ m: m + 1, y: bhSum });
+    }
+  }
+  const algSet = algebraicEndingSet(B, b, c);
+  return { primes, counts, cop, algSet, C, obsSum, bhSum, curveObs, curveBH };
+}
+
+function drawBarcodeInto(ctx, x0, y0, w, h, data, B, title) {
+  ctx.fillStyle = "#0a0f16";
+  ctx.fillRect(x0, y0, w, h);
+  if (title) {
+    ctx.fillStyle = "#cbd5e1";
+    ctx.font = "bold 12px " + getComputedStyle(document.body).getPropertyValue("--mono");
+    ctx.fillText(title, x0 + 10, y0 + 18);
+  }
+  const padT = title ? 28 : 12;
+  const padX = 12, padB = 12;
+  const innerW = w - 2 * padX;
+  const innerH = h - padT - padB;
+  const colorMap = new Map();
+  data.cop.forEach((a, i) => colorMap.set(a, rainbowColor(i, data.cop.length)));
+  const n = data.primes.length;
+  if (n === 0) {
+    ctx.fillStyle = "#8b98a8";
+    ctx.font = "12px monospace";
+    ctx.fillText("No primes found in range.", x0 + padX, y0 + padT + 20);
+    return;
+  }
+  // Choose crisp cell grid filling innerW x innerH
+  const aspect = innerW / Math.max(1, innerH);
+  const cols = Math.max(12, Math.ceil(Math.sqrt(n * aspect)));
+  const rows = Math.ceil(n / cols);
+  const cw = innerW / cols;
+  const ch = innerH / rows;
+  const gap = cw > 5 && ch > 5 ? 1 : 0;
+  for (let i = 0; i < n; i++) {
+    const col = i % cols;
+    const row = Math.floor(i / cols);
+    const p = data.primes[i];
+    ctx.fillStyle = colorMap.get(p.r) || "#666";
+    ctx.fillRect(
+      x0 + padX + col * cw + gap * 0.5,
+      y0 + padT + row * ch + gap * 0.5,
+      Math.max(1, cw - gap),
+      Math.max(1, ch - gap)
+    );
+  }
+}
+
+function drawSpiralRay(ctx, w, h, data, B, L) {
+  ctx.fillStyle = "#070a0f";
+  ctx.fillRect(0, 0, w, h);
+  const cx = w / 2, cy = h / 2;
+  const maxR = Math.min(w, h) * 0.45;
+  const colorMap = new Map();
+  data.cop.forEach((a, i) => colorMap.set(a, rainbowColor(i, data.cop.length)));
+  // Archimedean spiral guide
+  ctx.strokeStyle = "rgba(88,166,255,0.12)";
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  const turns = Math.max(6, Math.sqrt(L) * 0.55);
+  const steps = Math.min(1800, Math.max(400, L));
+  for (let s = 0; s <= steps; s++) {
+    const t = s / steps;
+    const rad = Math.sqrt(t) * maxR;
+    const ang = t * turns * Math.PI * 2;
+    const px = cx + Math.cos(ang) * rad;
+    const py = cy + Math.sin(ang) * rad;
+    if (s === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+  }
+  ctx.stroke();
+
+  const dotR = L > 6000 ? 2.1 : (L > 2000 ? 2.8 : 3.7);
+  for (const p of data.primes) {
+    const t = (p.m + 0.5) / L;
+    const rad = Math.sqrt(t) * maxR;
+    const ang = t * turns * Math.PI * 2;
+    const px = cx + Math.cos(ang) * rad;
+    const py = cy + Math.sin(ang) * rad;
+    ctx.fillStyle = colorMap.get(p.r) || "#fff";
+    ctx.beginPath();
+    ctx.arc(px, py, dotR, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.fillStyle = "#8b98a8";
+  ctx.font = "11px monospace";
+  ctx.fillText(`m = 0 → ${L.toLocaleString()} (${data.primes.length.toLocaleString()} primes, rainbow mod ${B})`, 14, h - 12);
+}
+
+function drawRayDist(data, B) {
+  const canvas = document.getElementById("ray-dist-canvas");
+  const ctx = canvas.getContext("2d");
+  const W = canvas.width, H = canvas.height;
+  ctx.fillStyle = "#070a0f";
+  ctx.fillRect(0, 0, W, H);
+  const cop = data.cop;
+  const maxC = Math.max(1, ...cop.map(a => data.counts.get(a) || 0));
+  const padL = 38, padR = 14, padT = 16, padB = 26;
+  const innerW = W - padL - padR;
+  const innerH = H - padT - padB;
+  const step = innerW / cop.length;
+  const bw = Math.max(2, step * 0.78);
+  cop.forEach((a, i) => {
+    const cnt = data.counts.get(a) || 0;
+    const bh = (cnt / maxC) * innerH;
+    const x = padL + i * step + (step - bw) / 2;
+    const y = padT + innerH - bh;
+    const allowed = data.algSet.has(a);
+    ctx.fillStyle = allowed ? rainbowColor(i, cop.length) : "rgba(70,80,95,0.22)";
+    ctx.fillRect(x, y, bw, Math.max(allowed ? 1 : 0, bh));
+    if (!allowed) {
+      ctx.strokeStyle = "rgba(248,81,73,0.4)";
+      ctx.lineWidth = 1;
+      ctx.strokeRect(x, padT + innerH - 4, bw, 4);
+    }
+    if (cop.length <= 16 || i % 2 === 0) {
+      ctx.fillStyle = allowed ? "#e6edf3" : "#556070";
+      ctx.font = cop.length <= 16 ? "10px monospace" : "9px monospace";
+      ctx.textAlign = "center";
+      ctx.fillText(formatDigit(a, B), x + bw / 2, H - 9);
+    }
+  });
+  ctx.textAlign = "left";
+  ctx.fillStyle = "#8b98a8";
+  ctx.font = "10px monospace";
+  ctx.fillText(String(maxC), 6, padT + 8);
+  ctx.fillText("0", 14, padT + innerH);
+  document.getElementById("ray-dist-meta").textContent =
+    `${data.primes.length.toLocaleString()} primes · red baseline = algebraically forbidden`;
+}
+
+function drawBHCurve(data, L) {
+  const canvas = document.getElementById("bh-canvas");
+  const ctx = canvas.getContext("2d");
+  const W = canvas.width, H = canvas.height;
+  ctx.fillStyle = "#070a0f";
+  ctx.fillRect(0, 0, W, H);
+  const padL = 42, padR = 12, padT = 16, padB = 24;
+  const innerW = W - padL - padR, innerH = H - padT - padB;
+  const maxY = Math.max(1, data.obsSum, data.bhSum) * 1.1;
+
+  // Grid
+  ctx.strokeStyle = "#1c2430"; ctx.lineWidth = 1;
+  for (let i = 0; i <= 4; i++) {
+    const gy = padT + (i / 4) * innerH;
+    ctx.beginPath(); ctx.moveTo(padL, gy); ctx.lineTo(W - padR, gy); ctx.stroke();
+  }
+
+  // BH dashed
+  ctx.strokeStyle = "#e3b341"; ctx.lineWidth = 2; ctx.setLineDash([5, 4]);
+  ctx.beginPath();
+  data.curveBH.forEach((pt, i) => {
+    const x = padL + (pt.m / L) * innerW;
+    const y = padT + innerH - (pt.y / maxY) * innerH;
+    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  });
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Empirical solid
+  ctx.strokeStyle = "#58a6ff"; ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  data.curveObs.forEach((pt, i) => {
+    const x = padL + (pt.m / L) * innerW;
+    const y = padT + innerH - (pt.y / maxY) * innerH;
+    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  });
+  ctx.stroke();
+
+  ctx.fillStyle = "#8b98a8"; ctx.font = "10px monospace";
+  ctx.fillText(Math.round(maxY).toString(), 4, padT + 8);
+  ctx.fillText("0", 22, padT + innerH);
+  ctx.fillText("m=" + L.toLocaleString(), W - padR - 58, H - 7);
+  ctx.fillStyle = "#58a6ff"; ctx.fillText("— obs", padL + 4, padT + 12);
+  ctx.fillStyle = "#e3b341"; ctx.fillText("-- BH", padL + 50, padT + 12);
+
+  const ratio = data.bhSum > 0 ? data.obsSum / data.bhSum : 0;
+  document.getElementById("bh-summary").textContent =
+    `${data.obsSum} vs ${data.bhSum.toFixed(1)} (${ratio.toFixed(3)}×)`;
+}
+
+function renderLocalFactors(B, b, c, data) {
+  const card = document.getElementById("local-factors-card");
+  if (rayState.challenge && !rayState.revealed) {
+    card.classList.add("hidden-panel");
+  } else {
+    card.classList.remove("hidden-panel");
+  }
+  const pfactors = new Set(primeFactors(B).map(([p]) => p));
+  const tbody = document.getElementById("factor-tbody");
+  tbody.innerHTML = "";
+  const showPs = [2, 3, 5, 7, 11, 13, 17, 19, 23, 29];
+  for (const p of showPs) {
+    const w = omegaPFast(p, b, c);
+    const ep = p === 2
+      ? (modPos(b, 4) === 0 ? "1 (\\)" : "2 (/)")
+      : (w === 0 ? (p + 1) / 2 : (p - 1) / 2);
+    const pair = p === 2 ? "1 | 2" : `${(p - 1) / 2} | ${(p + 1) / 2}`;
+    const bhf = (1 - w / p) / (1 - 1 / p);
+    const tr = document.createElement("tr");
+    if (pfactors.has(p)) tr.className = "divides-B";
+    tr.innerHTML = `
+      <td><b>${p}</b>${pfactors.has(p) ? '<span style="color:#58a6ff">*</span>' : ""}</td>
+      <td><span class="pill w${w}">${w}</span></td>
+      <td><b>${ep}</b></td>
+      <td style="color:var(--muted)">${pair}</td>
+      <td style="color:${bhf > 1 ? '#7ee787' : (bhf < 1 ? '#ffa198' : '#ffd97d')}">${bhf.toFixed(3)}×</td>
+    `;
+    tbody.appendChild(tr);
+  }
+  const red = isDiscSquare(b, c);
+  document.getElementById("factor-status").textContent = red ? "REDUCIBLE Δ=□" : `C(Q) = ${data.C.toFixed(3)}`;
+  document.getElementById("factor-status").style.color = red ? "var(--red)" : "var(--green)";
+  document.getElementById("factor-note").innerHTML =
+    `<code>*</code> divides Base ${B}. Notice <code>Eₚ = (p+1)/2</code> whenever <code>ωₚ = 0</code> (maximizing the local BH factor!) and <code>(p−1)/2</code> when <code>ωₚ ∈ {1, 2}</code>.`;
+}
+
+function renderRay() {
+  const B = Number(document.getElementById("ray-base").value);
+  let b = Number(document.getElementById("ray-b").value) || 0;
+  let c = Number(document.getElementById("ray-c").value) || 1;
+  if (modPos(b, 2) !== 0) { b += 1; document.getElementById("ray-b").value = b; }
+  if (modPos(c, 2) !== 1) { c += 1; document.getElementById("ray-c").value = c; }
+  const L = Number(document.getElementById("ray-L").value);
+  document.getElementById("ray-L-label").textContent = L.toLocaleString();
+
+  const canvas = document.getElementById("ray-canvas");
+  const ctx = canvas.getContext("2d");
+  const data = computeRayData(b, c, L, B);
+  const mode = document.getElementById("ray-view-mode").value;
+
+  if (rayState.compare) {
+    const hi = computeRayData(2, 41, L, B);
+    const lo = computeRayData(2, 3, L, B);
+    drawBarcodeInto(ctx, 0, 0, canvas.width, canvas.height / 2 - 2, hi, B,
+      `MAX RAINBOW — Q(m) = 4m² + 2m + 41  [ω₃=0, ω₅=0]  ·  E_${B}=${hi.algSet.size}/${hi.cop.length}  ·  ${hi.obsSum} primes`);
+    ctx.fillStyle = "#263041";
+    ctx.fillRect(0, canvas.height / 2 - 2, canvas.width, 4);
+    drawBarcodeInto(ctx, 0, canvas.height / 2 + 2, canvas.width, canvas.height / 2 - 2, lo, B,
+      `MIN RAINBOW — Q(m) = 4m² + 2m + 3   [ω₃=2, ω₅=2]  ·  E_${B}=${lo.algSet.size}/${lo.cop.length}  ·  ${lo.obsSum} primes`);
+  } else if (mode === "spiral") {
+    drawSpiralRay(ctx, canvas.width, canvas.height, data, B, L);
+  } else {
+    const label = (rayState.challenge && !rayState.revealed)
+      ? `Mystery Ray mod ${B} — guess ω₃, ω₅!`
+      : `Q(m) = 4m² + ${b}m + ${c}  (${modPos(b,4)===0 ? "NW–SE \\" : "NE–SW /"})  ·  mod ${B}`;
+    drawBarcodeInto(ctx, 0, 0, canvas.width, canvas.height, data, B, label);
+  }
+
+  // Badges
+  const phi = data.cop.length;
+  const eb = data.algSet.size;
+  const hasP5 = primeFactors(B).some(([p]) => p >= 5);
+  const obsCols = [...data.counts.values()].filter(v => v > 0).length;
+  const orient = modPos(b, 4) === 0 ? "NW–SE (\\) · b ≡ 0 mod 4" : "NE–SW (/) · b ≡ 2 mod 4";
+  const hideSecret = rayState.challenge && !rayState.revealed;
+  document.getElementById("ray-badges").innerHTML = `
+    <span class="badge info">${orient}</span>
+    <span class="badge ${eb < phi && hasP5 ? "ceiling" : "ok"}">
+      E<sub>${B}</sub>(Q) = <b>${hideSecret ? "?" : eb}</b> / φ(${B}) = ${phi}
+      ${(!hideSecret && eb < phi && hasP5) ? " · STRICT CEILING (p ≥ 5)" : ""}
+    </span>
+    <span class="badge">Seen colors: <b>${obsCols}</b></span>
+    <span class="badge">Primes: <b>${data.obsSum.toLocaleString()}</b> (${((100*data.obsSum)/L).toFixed(2)}%)</span>
+  `;
+
+  // Legend
+  const leg = document.getElementById("ray-legend");
+  leg.innerHTML = data.cop.map((a, i) => {
+    const cnt = data.counts.get(a) || 0;
+    const on = cnt > 0;
+    return `<span class="swatch ${on ? "active" : ""}">
+      <i style="background:${rainbowColor(i, data.cop.length, on ? 1 : 0.2)}"></i>${formatDigit(a, B)}:${cnt}
+    </span>`;
+  }).join("");
+
+  drawRayDist(data, B);
+  drawBHCurve(data, L);
+  renderLocalFactors(B, b, c, data);
+}
+
+// Wire Tab 1 controls
+["ray-base", "ray-b", "ray-c", "ray-L", "ray-view-mode"].forEach(id => {
+  document.getElementById(id).addEventListener("input", () => {
+    if (id === "ray-b" || id === "ray-c") document.getElementById("ray-preset").value = "custom";
+    if (id === "ray-base" || id === "ray-view-mode") rayState.compare = false;
+    document.getElementById("btn-compare").classList.toggle("active-toggle", rayState.compare);
+    renderRay();
+  });
+});
+document.getElementById("ray-preset").addEventListener("change", e => {
+  if (e.target.value === "custom") return;
+  const [b, c] = e.target.value.split(",").map(Number);
+  document.getElementById("ray-b").value = b;
+  document.getElementById("ray-c").value = c;
+  rayState.compare = false;
+  document.getElementById("btn-compare").classList.remove("active-toggle");
+  renderRay();
+});
+document.getElementById("btn-compare").addEventListener("click", () => {
+  rayState.compare = !rayState.compare;
+  document.getElementById("btn-compare").classList.toggle("active-toggle", rayState.compare);
+  renderRay();
+});
+document.getElementById("btn-export-ray").addEventListener("click", () => {
+  exportCanvas("ray-canvas", `prime_ray_B${document.getElementById("ray-base").value}.png`);
+});
+
+// Eyeball Challenge wiring
+function pickChallengeRay() {
+  const pool = [
+    [0, 3], [0, 5], [0, 7], [0, 11], [0, 13], [0, 17], [0, 19],
+    [2, 3], [2, 11], [2, 17], [2, 29], [2, 41], [2, 43], [4, 11], [4, 17]
+  ];
+  const [b, c] = pool[Math.floor(Math.random() * pool.length)];
+  document.getElementById("ray-b").value = b;
+  document.getElementById("ray-c").value = c;
+  document.getElementById("ray-preset").value = "custom";
+  rayState.guessW3 = null; rayState.guessW5 = null; rayState.revealed = false;
+  document.querySelectorAll("#guess-w3 button, #guess-w5 button").forEach(x => x.classList.remove("primary"));
+  document.getElementById("challenge-result").textContent = "";
+  renderRay();
+}
+document.getElementById("btn-challenge").addEventListener("click", () => {
+  rayState.challenge = !rayState.challenge;
+  document.getElementById("challenge-ui").style.display = rayState.challenge ? "block" : "none";
+  document.getElementById("challenge-hint").style.display = rayState.challenge ? "none" : "block";
+  document.getElementById("btn-challenge").textContent = rayState.challenge ? "Exit Challenge" : "Start Challenge";
+  document.getElementById("btn-challenge").classList.toggle("warn-toggle", rayState.challenge);
+  if (rayState.challenge) {
+    document.getElementById("ray-base").value = "60";
+    rayState.compare = false;
+    pickChallengeRay();
+  } else {
+    rayState.revealed = false;
+    renderRay();
+  }
+});
+document.querySelectorAll("#guess-w3 button").forEach(btn => {
+  btn.addEventListener("click", () => {
+    rayState.guessW3 = Number(btn.dataset.v);
+    document.querySelectorAll("#guess-w3 button").forEach(b => b.classList.remove("primary"));
+    btn.classList.add("primary");
+  });
+});
+document.querySelectorAll("#guess-w5 button").forEach(btn => {
+  btn.addEventListener("click", () => {
+    rayState.guessW5 = Number(btn.dataset.v);
+    document.querySelectorAll("#guess-w5 button").forEach(b => b.classList.remove("primary"));
+    btn.classList.add("primary");
+  });
+});
+document.getElementById("btn-next-challenge").addEventListener("click", pickChallengeRay);
+document.getElementById("btn-reveal").addEventListener("click", () => {
+  const b = Number(document.getElementById("ray-b").value);
+  const c = Number(document.getElementById("ray-c").value);
+  const w3 = omegaPFast(3, b, c), w5 = omegaPFast(5, b, c);
+  rayState.revealed = true;
+  const ok = rayState.guessW3 === w3 && rayState.guessW5 === w5;
+  rayState.streak = ok ? rayState.streak + 1 : 0;
+  document.getElementById("challenge-result").innerHTML = ok
+    ? `<span style="color:#7ee787">NAILED IT! ω₃=${w3}, ω₅=${w5} · Streak: ${rayState.streak}</span>`
+    : `<span style="color:#ffa198">Actual: ω₃=${w3}, ω₅=${w5} (you guessed ${rayState.guessW3 ?? "–"}, ${rayState.guessW5 ?? "–"})</span>`;
+  renderRay();
+});
+
+/* ===================== TAB 2: CHEBYSHEV RACE ===================== */
+const CHEB_MAX = 2000000;
+let chebPrimes = null;
+let chebTimer = null;
+
+function ensureChebyshevAndRender() {
+  if (!chebPrimes) {
+    const flags = sieveFlags(CHEB_MAX);
+    const list = [];
+    for (let i = 2; i <= CHEB_MAX; i++) if (flags[i]) list.push(i);
+    chebPrimes = new Int32Array(list);
+  }
+  renderChebyshev();
+}
+
+function renderChebyshev() {
+  if (!chebPrimes) return;
+  const B = Number(document.getElementById("cheb-base").value);
+  const X = Number(document.getElementById("cheb-X").value);
+  const sortMode = document.getElementById("cheb-sort").value;
+  document.getElementById("cheb-X-label").textContent = X.toLocaleString();
+
+  const cop = coprimeResidues(B);
+  const qrs = new Set();
+  for (const u of cop) qrs.add((u * u) % B);
+  const counts = new Map();
+  for (const a of cop) counts.set(a, 0);
+  for (let i = 0; i < chebPrimes.length; i++) {
+    const p = chebPrimes[i];
+    if (p > X) break;
+    const r = p % B;
+    if (counts.has(r)) counts.set(r, counts.get(r) + 1);
+  }
+  const rows = cop.map(a => ({ a, c: counts.get(a), qr: qrs.has(a) }));
+  if (sortMode === "count") rows.sort((u, v) => u.c - v.c || u.a - v.a);
+
+  const qrVals = rows.filter(r => r.qr).map(r => r.c);
+  const nqrVals = rows.filter(r => !r.qr).map(r => r.c);
+  const meanQR = qrVals.reduce((s, x) => s + x, 0) / qrVals.length;
+  const meanNQR = nqrVals.reduce((s, x) => s + x, 0) / nqrVals.length;
+  const meanAll = (qrVals.reduce((s, x) => s + x, 0) + nqrVals.reduce((s, x) => s + x, 0)) / rows.length;
+  const scale = Math.sqrt(X) / Math.log(X);
+  const gap = meanNQR - meanQR;
+  const pctDeficit = 100 * (meanAll - meanQR) / meanAll;
+  const R = cop.length / qrs.size;
+  const nqrSurplus = meanNQR - meanAll;
+  const qrDeficit = meanAll - meanQR;
+  const asym = nqrSurplus > 0 ? qrDeficit / nqrSurplus : 0;
+
+  // Compute ranks (1 = lowest)
+  const ranked = [...rows].sort((u, v) => u.c - v.c || u.a - v.a);
+  const qrRanks = ranked.map((r, i) => r.qr ? i + 1 : null).filter(Boolean);
+
+  document.getElementById("cheb-kpis").innerHTML = `
+    <div class="kpi"><div class="lbl">QRs in (ℤ/${B}ℤ)ˣ</div><div class="val" style="color:#d2a8ff">{${[...qrs].sort((x,y)=>x-y).map(a=>formatDigit(a,B)).join(", ")}}</div><div class="hint">${qrs.size} of φ(${B})=${cop.length} endings</div></div>
+    <div class="kpi"><div class="lbl">Root Multiplicity R<sub>${B}</sub></div><div class="val">${R}</div><div class="hint">Theory asym: ${R - 1}:1</div></div>
+    <div class="kpi"><div class="lbl">QR Rank (1=lowest)</div><div class="val" style="color:${qrRanks.every(r=>r<=qrs.size) ? '#7ee787' : '#ffd97d'}">${qrRanks.join(", ")}</div><div class="hint">out of ${cop.length} classes</div></div>
+    <div class="kpi"><div class="lbl">QR % Deficit</div><div class="val" style="color:#ffa198">${pctDeficit.toFixed(3)}%</div><div class="hint">gap: ${gap.toFixed(1)} (${(gap/scale).toFixed(2)}·√X/lnX)</div></div>
+    <div class="kpi"><div class="lbl">Observed Asymmetry</div><div class="val" style="color:#79c0ff">${asym.toFixed(2)} : 1</div><div class="hint">QR deficit / NQR surplus</div></div>
+  `;
+
+  // Draw horizontal bar chart
+  const canvas = document.getElementById("cheb-canvas");
+  const ctx = canvas.getContext("2d");
+  const W = canvas.width, H = canvas.height;
+  ctx.fillStyle = "#070a0f";
+  ctx.fillRect(0, 0, W, H);
+  const minC = Math.min(...rows.map(r => r.c));
+  const maxC = Math.max(...rows.map(r => r.c));
+  const baseVal = Math.max(0, Math.floor(minC - (maxC - minC) * 0.25));
+  const span = Math.max(1, maxC - baseVal);
+  const padL = 62, padR = 76, padT = 26, padB = 20;
+  const innerW = W - padL - padR, innerH = H - padT - padB;
+  const rowH = innerH / rows.length;
+  const bh = Math.max(4, rowH * 0.72);
+
+  // Class mean vertical line
+  const meanX = padL + ((meanAll - baseVal) / span) * innerW;
+  ctx.strokeStyle = "rgba(227,179,65,0.65)";
+  ctx.lineWidth = 1.5;
+  ctx.setLineDash([5, 4]);
+  ctx.beginPath(); ctx.moveTo(meanX, padT - 8); ctx.lineTo(meanX, H - padB); ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.fillStyle = "#e3b341"; ctx.font = "11px monospace";
+  ctx.fillText(`mean ${meanAll.toFixed(0)}`, Math.min(W - 110, meanX - 24), padT - 10);
+
+  rows.forEach((r, i) => {
+    const y = padT + i * rowH + (rowH - bh) / 2;
+    const bw = Math.max(2, ((r.c - baseVal) / span) * innerW);
+    if (r.qr) {
+      ctx.fillStyle = "rgba(188,140,255,0.88)";
+      ctx.fillRect(padL, y, bw, bh);
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(padL, y, bw, bh);
+    } else {
+      ctx.fillStyle = "rgba(88,166,255,0.45)";
+      ctx.fillRect(padL, y, bw, bh);
+    }
+    ctx.fillStyle = r.qr ? "#e8d5ff" : "#9da7b3";
+    ctx.font = rows.length > 20 ? "bold 10px monospace" : "bold 12px monospace";
+    ctx.textAlign = "right";
+    ctx.fillText(formatDigit(r.a, B) + (r.qr ? " ★" : ""), padL - 8, y + bh * 0.78);
+    ctx.textAlign = "left";
+    ctx.fillText(r.c.toLocaleString(), padL + bw + 6, y + bh * 0.78);
+  });
+}
+
+document.getElementById("cheb-base").addEventListener("change", renderChebyshev);
+document.getElementById("cheb-sort").addEventListener("change", renderChebyshev);
+document.getElementById("cheb-X").addEventListener("input", renderChebyshev);
+document.getElementById("btn-export-cheb").addEventListener("click", () => {
+  exportCanvas("cheb-canvas", `chebyshev_race_B${document.getElementById("cheb-base").value}.png`);
+});
+document.getElementById("btn-cheb-play").addEventListener("click", () => {
+  const btn = document.getElementById("btn-cheb-play");
+  if (chebTimer) {
+    clearInterval(chebTimer); chebTimer = null; btn.textContent = "▶ Play"; return;
+  }
+  const slider = document.getElementById("cheb-X");
+  if (Number(slider.value) >= CHEB_MAX) slider.value = 10000;
+  btn.textContent = "❚❚ Pause";
+  chebTimer = setInterval(() => {
+    const next = Number(slider.value) + Math.max(8000, Math.floor(Number(slider.value) * 0.08));
+    if (next >= CHEB_MAX) {
+      slider.value = CHEB_MAX;
+      clearInterval(chebTimer); chebTimer = null; btn.textContent = "▶ Play";
+    } else {
+      slider.value = next;
+    }
+    renderChebyshev();
+  }, 60);
+});
+
+/* ===================== TAB 3: B^m + 1 LANE INVARIANCE ===================== */
+function bitsFromK(k) {
+  const x = k + 1;
+  const L = Math.floor(Math.log2(x));
+  const bits = [];
+  for (let j = 0; j < L; j++) bits.push((x >> j) & 1);
+  return bits;
+}
+
+function topTwoValBig(B, bits) {
+  const Bb = BigInt(B);
+  const d0 = Bb - 2n;
+  let val = 0n, pw = 1n;
+  for (let j = 0; j < bits.length; j++) {
+    val += (d0 + BigInt(bits[j])) * pw;
+    pw *= Bb;
+  }
+  return val;
+}
+
+function laneCoeffs(bits, m) {
+  const c = new Array(m).fill(0);
+  for (let j = 0; j < bits.length; j++) {
+    const q = Math.floor(j / m), t = j % m;
+    const sgn = (q & 1) === 0 ? 1 : -1;
+    c[t] += sgn * (bits[j] - 2);
+    const j1 = j + 1;
+    const q1 = Math.floor(j1 / m), t1 = j1 % m;
+    c[t1] += (q1 & 1) === 0 ? 1 : -1;
+  }
+  return c;
+}
+
+let laneCache = { R: 0, m: 0, B: 0, hitCoords: [], cellSize: 4, ox: 0, oy: 0, selectedK: null };
+
+function renderLanes() {
+  const B = Number(document.getElementById("lane-base").value);
+  const m = Number(document.getElementById("lane-m").value);
+  const R = Number(document.getElementById("lane-R").value);
+  const canvas = document.getElementById("lane-canvas");
+  const ctx = canvas.getContext("2d");
+  const W = canvas.width, H = canvas.height;
+  ctx.fillStyle = "#070a0f";
+  ctx.fillRect(0, 0, W, H);
+
+  const side = 2 * R + 1;
+  const cell = Math.min((W - 24) / side, (H - 24) / side);
+  const ox = (W - side * cell) / 2;
+  const oy = (H - side * cell) / 2;
+
+  const M_B = BigInt(B) ** BigInt(m) + 1n;
+  const M_16 = 16n ** BigInt(m) + 1n;
+  let hitsB = 0, hitsZero = 0, diffVs16 = 0, maxLane = 0;
+  const hitCoords = [];
+
+  for (let y = R; y >= -R; y--) {
+    for (let x = -R; x <= R; x++) {
+      const k = ulamVal(x, y);
+      if ((k & 1) !== 0) continue; // checkerboard: only even k end in B-1
+      const bits = bitsFromK(k);
+      const lanes = laneCoeffs(bits, m);
+      for (const v of lanes) if (Math.abs(v) > maxLane) maxLane = Math.abs(v);
+      const isZero = lanes.every(v => v === 0);
+      const hitB = (topTwoValBig(B, bits) % M_B) === 0n;
+      const hit16 = (topTwoValBig(16, bits) % M_16) === 0n;
+      if (isZero) hitsZero++;
+      if (hitB) {
+        hitsB++;
+        hitCoords.push({ x, y, k });
+      }
+      if (hitB !== hit16) diffVs16++;
+
+      const px = ox + (x + R) * cell;
+      const py = oy + (R - y) * cell;
+      if (hitB) {
+        ctx.fillStyle = "#ffa657";
+        ctx.fillRect(px, py, Math.max(1.5, cell), Math.max(1.5, cell));
+      } else {
+        ctx.fillStyle = "rgba(88,166,255,0.08)";
+        ctx.fillRect(px, py, Math.max(1, cell - 0.3), Math.max(1, cell - 0.3));
+      }
+    }
+  }
+
+  // Highlight selected cell
+  laneCache = { R, m, B, hitCoords, cell, ox, oy, selectedK: laneCache.selectedK };
+  if (laneCache.selectedK !== null) {
+    for (const pt of hitCoords) {
+      if (pt.k === laneCache.selectedK) {
+        const px = ox + (pt.x + R) * cell;
+        const py = oy + (R - pt.y) * cell;
+        ctx.strokeStyle = "#39d353"; ctx.lineWidth = 2;
+        ctx.strokeRect(px - 2, py - 2, cell + 4, cell + 4);
+        break;
+      }
+    }
+  }
+
+  const safe = maxLane < B;
+  document.getElementById("lane-badges").innerHTML = `
+    <span class="badge ceiling">Hits mod ${B}<sup>${m}</sup>+1: <b>${hitsB.toLocaleString()}</b></span>
+    <span class="badge ${diffVs16 === 0 ? "ok" : "warn"}">Symmetric diff vs B=16: <b>${diffVs16}</b></span>
+    <span class="badge info">laneCoeff=0: <b>${hitsZero.toLocaleString()}</b></span>
+    <span class="badge ${safe ? "ok" : "warn"}">max |cₜ| = <b>${maxLane}</b> ${safe ? "<" : "≥"} B=${B}</span>
+  `;
+
+  if (laneCache.selectedK !== null) {
+    inspectK(laneCache.selectedK);
+  } else if (hitCoords.length > 0) {
+    inspectK(hitCoords[Math.min(5, hitCoords.length - 1)].k);
+  }
+}
+
+function inspectK(k) {
+  const B = Number(document.getElementById("lane-base").value);
+  const m = Number(document.getElementById("lane-m").value);
+  laneCache.selectedK = k;
+  const bits = bitsFromK(k);
+  const lanes = laneCoeffs(bits, m);
+  const val = topTwoValBig(B, bits);
+  const M = BigInt(B) ** BigInt(m) + 1n;
+  const rem = val % M;
+  const shieldM = BigInt(B - 1);
+  const shieldRem = val % shieldM;
+  const digs = [...bits].reverse().map(bit => formatDigit(bit ? B - 1 : B - 2, B)).join(B > 20 ? "·" : "");
+
+  document.getElementById("lane-inspector").innerHTML = `
+    <div class="kv"><span class="k">index k:</span> <b>${k.toLocaleString()}</b> (length L = ${bits.length})</div>
+    <div class="kv"><span class="k">bits (MSB→LSB):</span> ${[...bits].reverse().join("")}</div>
+    <div class="kv"><span class="k">base-${B} digits:</span> <span style="color:#79c0ff">${digs}</span></div>
+    <div class="kv"><span class="k">val mod (${B}<sup>${m}</sup>+1):</span> <b style="color:${rem===0n?'#ffa657':'#8b98a8'}">${rem.toString()}</b> ${rem===0n?'✓ EXACT TRAP HIT':''}</div>
+    <div class="kv"><span class="k">val mod (${B-1} shield):</span> <b>${shieldRem.toString()}</b> (false count = ${bits.filter(x=>x===0).length})</div>
+    <div class="kv"><span class="k">laneCoeff vector:</span> <code>[${lanes.join(", ")}]</code></div>
+  `;
+
+  // Draw lane bars
+  const c = document.getElementById("lane-bars-canvas");
+  const ctx = c.getContext("2d");
+  const W = c.width, H = c.height;
+  ctx.fillStyle = "#070a0f"; ctx.fillRect(0, 0, W, H);
+  const midY = H / 2;
+  const maxAbs = Math.max(3, ...lanes.map(Math.abs));
+  const padL = 32, padR = 16, halfH = H * 0.36;
+  ctx.strokeStyle = "#30363d"; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.moveTo(padL, midY); ctx.lineTo(W - padR, midY); ctx.stroke();
+
+  const step = (W - padL - padR) / m;
+  const bw = Math.min(48, step * 0.65);
+  lanes.forEach((v, t) => {
+    const x = padL + t * step + (step - bw) / 2;
+    const bh = (Math.abs(v) / maxAbs) * halfH;
+    const y = v >= 0 ? midY - bh : midY;
+    if (v === 0) {
+      ctx.fillStyle = "#39d353";
+      ctx.fillRect(x, midY - 3, bw, 6);
+    } else {
+      ctx.fillStyle = "#f85149";
+      ctx.fillRect(x, y, bw, Math.max(2, bh));
+    }
+    ctx.fillStyle = "#e6edf3"; ctx.font = "bold 11px monospace"; ctx.textAlign = "center";
+    ctx.fillText(String(v), x + bw / 2, v >= 0 ? midY - bh - 6 : midY + bh + 13);
+    ctx.fillStyle = "#8b98a8"; ctx.font = "10px monospace";
+    ctx.fillText(`c${t}`, x + bw / 2, H - 8);
+  });
+  ctx.textAlign = "left";
+}
+
+document.getElementById("lane-canvas").addEventListener("mousemove", e => {
+  const c = e.target;
+  const rect = c.getBoundingClientRect();
+  const mx = (e.clientX - rect.left) * (c.width / rect.width);
+  const my = (e.clientY - rect.top) * (c.height / rect.height);
+  const { R, cell, ox, oy } = laneCache;
+  if (!cell) return;
+  const x = Math.floor((mx - ox) / cell) - R;
+  const y = R - Math.floor((my - oy) / cell);
+  if (Math.abs(x) <= R && Math.abs(y) <= R) {
+    const k = ulamVal(x, y);
+    if ((k & 1) === 0) inspectK(k);
+  }
+});
+document.getElementById("lane-canvas").addEventListener("click", e => {
+  const c = e.target;
+  const rect = c.getBoundingClientRect();
+  const mx = (e.clientX - rect.left) * (c.width / rect.width);
+  const my = (e.clientY - rect.top) * (c.height / rect.height);
+  const { R, cell, ox, oy } = laneCache;
+  if (!cell) return;
+  const x = Math.floor((mx - ox) / cell) - R;
+  const y = R - Math.floor((my - oy) / cell);
+  if (Math.abs(x) <= R && Math.abs(y) <= R) {
+    const k = ulamVal(x, y);
+    if ((k & 1) === 0) { laneCache.selectedK = k; renderLanes(); }
+  }
+});
+["lane-base", "lane-m", "lane-R"].forEach(id => {
+  document.getElementById(id).addEventListener("change", () => {
+    if (id !== "lane-base") laneCache.selectedK = null;
+    renderLanes();
+  });
+});
+document.getElementById("btn-jump-hit").addEventListener("click", () => {
+  if (laneCache.hitCoords.length > 0) {
+    const pick = laneCache.hitCoords[Math.floor(Math.random() * laneCache.hitCoords.length)];
+    laneCache.selectedK = pick.k;
+    renderLanes();
+  }
+});
+document.getElementById("btn-export-lane").addEventListener("click", () => {
+  exportCanvas("lane-canvas", `lane_invariance_B${document.getElementById("lane-base").value}_m${document.getElementById("lane-m").value}.png`);
+});
+
+// Initial render
+renderRay();
+</script>
+</body>
+</html>
